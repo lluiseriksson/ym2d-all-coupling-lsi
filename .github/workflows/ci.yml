@@ -1,0 +1,42 @@
+name: CI — Lean 4.36.0 Axiom Audit + Zero-Float Certificates + Pytest
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan & Lean 4.36.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Build Lean 4.36.0 library and audit zero axioms
+        run: |
+          lake build YM2DAllCouplingLSI AuditAxioms 2>&1 | tee lean_audit.log
+          test "$(grep -c 'sorryAx' lean_audit.log || true)" -eq 0
+          test "$(grep -c 'Classical\.choice' lean_audit.log || true)" -eq 0
+          test "$(grep -c 'ofReduceBool' lean_audit.log || true)" -eq 0
+          test "$(grep -cE 'depends on axioms|does not depend on any axioms' lean_audit.log)" -eq 52
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install mpmath numpy scipy pytest
+
+      - name: Run standalone zero-float certificate verifier
+        run: python scripts/verify_zero_float.py
+
+      - name: Run independent pytest suite with warnings as errors
+        run: pytest -v -W error

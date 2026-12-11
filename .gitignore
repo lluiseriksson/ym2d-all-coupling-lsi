@@ -1,0 +1,5 @@
+.lake/
+.pytest_cache/
+__pycache__/
+*.pyc
+lean_audit.log
